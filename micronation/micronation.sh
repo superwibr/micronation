@@ -4,15 +4,6 @@ cd "$(dirname "$(readlink -f "$0")")"
 
 MNNAME=${1:-"micronation"}
 
-mkdir -p $MNNAME
-
-# unshare \
-# 	--user=./namespaces/user \
-# 	--cgroup=./namespaces/cgroup \
-# 	-funmip \
-# 	--map-user 1000 \
-# 	whoami
-
 bwrap \
 	--unshare-all --share-net \
 	--bind ./rootfs / \
