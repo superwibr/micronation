@@ -1,0 +1,132 @@
+#!/bin/sh
+set -e
+
+# Hopefully this guy never betrays me
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+
+HOSTNAME="micronation"
+ROOTFS="./rootfs"
+BINDIR="./bin"
+BWRAP="bwrap"
+RUNDIR="./run"
+INIT="/sbin/micronation-init"
+PIDFILE="$RUNDIR/container.pid"
+SOCK="$RUNDIR/micronation.sock"
+
+mkdir -p "$RUNDIR"
+
+start_container() {
+    if check_pidfile; then
+        echo "Container already running"
+        exit 1
+    fi
+
+    echo "Starting micronation..."
+
+    # bind each individual entry in bin to bin
+    BIN_BIND_ARGS=()
+    for item in "$BINDIR"/*; do
+        BIN_BIND_ARGS+=(--ro-bind "$item" "/bin/$(basename "$item")")
+    done
+
+    # INIT=/bin/sh
+
+    # bwrap container
+    "$BWRAP" \
+		--unshare-all --share-net \
+        --die-with-parent --new-session \
+        --hostname $HOSTNAME \
+        --bind "$ROOTFS" / \
+        "${BIN_BIND_ARGS[@]}" \
+        --bind "$RUNDIR" /run \
+        --proc /proc \
+        --dev /dev \
+        --uid 0 --gid 0 \
+        --chdir / \
+        $INIT &
+
+    take_pidfile $!
+
+    echo "Started container PID $(cat "$PIDFILE")"
+
+    exit 0
+}
+
+shell_container() {
+    if ! check_pidfile || [ ! -S "$SOCK" ]; then
+        echo "Container not running"
+        exit 1
+    fi
+
+    exec socat \
+        STDIO,raw,echo=0 \
+        UNIX-CONNECT:"$SOCK"
+}
+
+stop_container() {
+    if ! check_pidfile; then
+        echo "Container not running"
+        exit 1
+    fi
+
+    kill "$(cat "$PIDFILE")" || true
+
+    check_pidfile
+    
+    echo "Container stopped"
+}
+
+status_container() {
+    if check_pidfile; then
+        echo "Running (PID $(cat "$PIDFILE"))"
+    else
+        echo "Stopped"
+    fi
+}
+
+take_pidfile() {
+    echo $1 > "$PIDFILE"
+}
+
+check_pidfile() {
+    if [ -f "$PIDFILE" ]; then
+        MARKCLEAN=0
+        PID=$(<"$PIDFILE")
+
+        if [ ! $PID = "" ]; then
+            if kill -0 "$PID" >/dev/null 2>&1; then
+                return 0
+            else
+                MARKCLEAN=1
+            fi
+        else
+            MARKCLEAN=1
+        fi
+
+        if [ $MARKCLEAN = 1 ]; then
+            # cleanup
+            rm -f "$PIDFILE"
+            return 1
+        fi
+    else
+        return 1
+    fi
+}
+
+case "$1" in
+    start)
+        start_container
+        ;;
+    shell)
+        shell_container
+        ;;
+    stop)
+        stop_container
+        ;;
+    status)
+        status_container
+        ;;
+    *)
+        echo "Usage: micronation {start|shell|stop|status}"
+        ;;
+esac
