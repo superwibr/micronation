@@ -9,7 +9,7 @@ ROOTFS="./rootfs"
 BINDIR="./bin"
 BWRAP="bwrap"
 RUNDIR="./run"
-INIT="/sbin/micronation-init"
+INIT="/sbin/init"
 PIDFILE="$RUNDIR/container.pid"
 SOCK="$RUNDIR/micronation.sock"
 
@@ -24,10 +24,10 @@ start_container() {
     echo "Starting micronation..."
 
     # bind each individual entry in bin to bin
-    BIN_BIND_ARGS=()
-    for item in "$BINDIR"/*; do
-        BIN_BIND_ARGS+=(--ro-bind "$item" "/bin/$(basename "$item")")
-    done
+    # BIN_BIND_ARGS=()
+    # for item in "$BINDIR"/*; do
+    #     BIN_BIND_ARGS+=(--ro-bind "$item" "/bin/$(basename "$item")")
+    # done
 
     # INIT=/bin/sh
 
