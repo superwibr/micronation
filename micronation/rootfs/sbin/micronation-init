@@ -4,8 +4,9 @@ export PATH="/bin:/sbin"
 
 SOCK="/run/micronation.sock"
 SOCK_LOG="/run/micronation.sock.log"
+INIT_LOG="/run/micronation-init.log"
 
-echo "micronation-init starting..."
+exec > $INIT_LOG 2>&1
 
 rm -f "$SOCK"
 
