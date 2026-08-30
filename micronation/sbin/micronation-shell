@@ -1,0 +1,5 @@
+#!/bin/sh
+
+echo "Welcome to micronation"
+
+exec /bin/sh -l
