@@ -4,13 +4,15 @@ set -e
 # Hopefully this guy never betrays me
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 
+PATH="./bin:$PATH"
+
 HOSTNAME="micronation"
 ROOTFS="./rootfs"
 BINDIR="./bin"
 SBINDIR="./sbin"
 BWRAP="bwrap"
 INIT="/sbin/micronation-init"
-PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+PATH2="/usr/bin:/bin:/usr/sbin:/sbin"
 RUNDIR="./run"
 LOCKFILE="$RUNDIR/container.lock"
 SOCK="$RUNDIR/micronation.sock"
@@ -52,7 +54,7 @@ start_container() {
         --dev /dev \
         --uid 0 --gid 0 \
         --chdir / \
-        --setenv PATH $PATH \
+        --setenv PATH $PATH2 \
         $INIT &
 
     echo "Started container PID $(lockfile_pid)"
@@ -77,9 +79,9 @@ stop_container() {
         exit 1
     fi
 
-    kill -- -"$(lockfile_pid)" || true #TODO this exits early
+    kill -- -"$(lockfile_pid)" || true
 
-    check_lockfile
+    check_lockfile || true
     
     echo "Container stopped"
 }
