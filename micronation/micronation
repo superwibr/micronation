@@ -79,9 +79,9 @@ stop_container() {
         exit 1
     fi
 
-    kill -- -"$(lockfile_pid)" || true #TODO this exits early
+    kill -- -"$(lockfile_pid)" || true
 
-    check_lockfile
+    check_lockfile || true
     
     echo "Container stopped"
 }
