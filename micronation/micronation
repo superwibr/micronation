@@ -12,13 +12,13 @@ BWRAP="bwrap"
 INIT="/sbin/micronation-init"
 PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 RUNDIR="./run"
-PIDFILE="$RUNDIR/container.pid"
+LOCKFILE="$RUNDIR/container.lock"
 SOCK="$RUNDIR/micronation.sock"
 
 mkdir -p "$RUNDIR"
 
 start_container() {
-    if check_pidfile; then
+    if check_lockfile; then
         echo "Container already running"
         exit 1
     fi
@@ -32,14 +32,17 @@ start_container() {
     done
     for item in "$SBINDIR"/*; do
         BIN_BIND_ARGS+=(--ro-bind "$item" "/sbin/$(basename "$item")")
-    done
+    done 
+
+    touch $LOCKFILE
 
     # INIT=/bin/sh
 
     # bwrap container
     "$BWRAP" \
+        --lock-file $LOCKFILE \
 		--unshare-all --share-net \
-        --die-with-parent --new-session \
+        --new-session \
         --hostname $HOSTNAME \
         --bind "$ROOTFS" / \
         "${BIN_BIND_ARGS[@]}" \
@@ -52,15 +55,13 @@ start_container() {
         --setenv PATH $PATH \
         $INIT &
 
-    take_pidfile $!
-
-    echo "Started container PID $(cat "$PIDFILE")"
+    echo "Started container PID $(lockfile_pid)"
 
     exit 0
 }
 
 shell_container() {
-    if ! check_pidfile || [ ! -S "$SOCK" ]; then
+    if ! check_lockfile || [ ! -S "$SOCK" ]; then
         echo "Container not running"
         exit 1
     fi
@@ -71,34 +72,34 @@ shell_container() {
 }
 
 stop_container() {
-    if ! check_pidfile; then
+    if ! check_lockfile; then
         echo "Container not running"
         exit 1
     fi
 
-    kill "$(cat "$PIDFILE")" || true
+    kill -- -"$(lockfile_pid)" || true #TODO this exits early
 
-    check_pidfile
+    check_lockfile
     
     echo "Container stopped"
 }
 
 status_container() {
-    if check_pidfile; then
-        echo "Running (PID $(cat "$PIDFILE"))"
+    if check_lockfile; then
+        echo "Running (PID $(lockfile_pid))"
     else
         echo "Stopped"
     fi
 }
 
-take_pidfile() {
-    echo $1 > "$PIDFILE"
+lockfile_pid() {
+    echo $(fuser $LOCKFILE 2>/dev/null)
 }
 
-check_pidfile() {
-    if [ -f "$PIDFILE" ]; then
+check_lockfile() {
+    if [ -f "$LOCKFILE" ]; then
         MARKCLEAN=0
-        PID=$(<"$PIDFILE")
+        PID=$(lockfile_pid)
 
         if [ ! $PID = "" ]; then
             if kill -0 "$PID" >/dev/null 2>&1; then
@@ -112,7 +113,7 @@ check_pidfile() {
 
         if [ $MARKCLEAN = 1 ]; then
             # cleanup
-            rm -f "$PIDFILE"
+            rm -f "$LOCKFILE"
             return 1
         fi
     else
