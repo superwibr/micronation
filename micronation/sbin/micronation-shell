@@ -2,4 +2,4 @@
 
 echo "Welcome to micronation"
 
-exec /bin/sh
+exec /bin/sh -l
